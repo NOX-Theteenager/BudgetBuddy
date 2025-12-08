@@ -21,9 +21,13 @@ jobs:
       - name: Extract Trello Card ID from commit message
         id: extract
         run: |
-          CARD_ID=$(git log -1 --pretty=%B | grep -oE '\[BB-[0-9]+\]' | tr -d '[]' | head -1 || echo "")
+          # Accepte soit [BB-123] soit directement l'ID court comme [sUE3IFad]
+          CARD_ID=$(git log -1 --pretty=%B | grep -oE '\[[A-Za-z0-9]{8}\]' | tr -d '[]' || echo "")
+          if [ -z "$CARD_ID" ]; then
+            CARD_ID=$(git log -1 --pretty=%B | grep -oE '\[BB-[0-9]+\]' | tr -d '[]' | sed 's/BB-//' || echo "")
+          fi
           echo "card_id=$CARD_ID" >> $GITHUB_OUTPUT
-          echo "Card ID détecté : $CARD_ID"
+          echo "Card ID détecté → $CARD_ID"
 
       # 3. Déplacer la carte Trello vers la liste "TERMINÉ" si un ID est trouvé
       - name: Move Trello Card to "Terminé"
