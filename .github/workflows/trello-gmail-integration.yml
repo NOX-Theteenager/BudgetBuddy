@@ -1,0 +1,58 @@
+name: Trello & Gmail Integration
+
+on:
+  # Déclenche le workflow uniquement lorsqu'une Pull Request est fermée
+  pull_request:
+    types: [closed]
+    branches: [ main ] # Cible uniquement les PR fusionnées dans la branche principale
+
+jobs:
+  update-trello-and-notify:
+    runs-on: ubuntu-latest
+    # Le job s'exécute uniquement si la PR a été fusionnée
+    if: github.event.pull_request.merged == true
+
+    steps:
+      # 1. Extraction de l'ID de la carte Trello
+      # L'ID doit être dans le titre de la PR, ex: [BB-123]
+      - name: Extract Trello Card ID from PR Title
+        id: extract
+        run: |
+          PR_TITLE="${{ github.event.pull_request.title }}"
+          # Utilise une regex pour trouver l'ID entre crochets, ex: [BB-123]
+          CARD_ID=$(echo "$PR_TITLE" | grep -oP '\[\K[^\]]+' || echo "")
+          echo "card_id=$CARD_ID" >> $GITHUB_OUTPUT
+          echo "pr_url=${{ github.event.pull_request.html_url }}" >> $GITHUB_OUTPUT
+
+      # 2. Déplacement de la carte Trello vers TERMINÉ
+      - name: Move card to TERMINÉ
+        if: steps.extract.outputs.card_id != ''
+        run: |
+          CARD_ID="${{ steps.extract.outputs.card_id }}"
+          echo "Déplacement de la carte $CARD_ID vers TERMINÉ..."
+          curl -X PUT "https://api.trello.com/1/cards/$CARD_ID" \
+            -d "key=${{ secrets.TRELLO_API_KEY }}" \
+            -d "token=${{ secrets.TRELLO_TOKEN }}" \
+            -d "idList=${{ secrets.TRELLO_LIST_TERMINE }}" \
+            -d "desc=Terminé suite à la fusion de la PR : ${{ steps.extract.outputs.pr_url }}"
+
+      # 3. Envoi de la notification Gmail
+      - name: Send Gmail Notification
+        if: steps.extract.outputs.card_id != ''
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          username: ${{ secrets.GMAIL_USERNAME }}
+          password: ${{ secrets.GMAIL_PASSWORD }}
+          subject: ✅ Tâche Terminée : ${{ github.event.pull_request.title }}
+          body: |
+            La carte Trello ${{ steps.extract.outputs.card_id }} a été fusionnée et est terminée.
+            
+            **Titre de la PR :** ${{ github.event.pull_request.title }}
+            **Fusionné par :** ${{ github.event.pull_request.merged_by.login }}
+            **Lien de la PR :** ${{ steps.extract.outputs.pr_url }}
+            
+            La carte Trello a été déplacée vers TERMINÉ.
+          to: ${{ secrets.GMAIL_USERNAME }} # Vous pouvez mettre une liste d'emails ici
+          from: GitHub Actions BudgetBuddy
