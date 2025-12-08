@@ -94,4 +94,4 @@ Voici une sélection de cartes à placer dans les listes initiales.
     - Un budget mensuel par défaut est défini (ex: 1500€).
     - Le montant restant est calculé : Budget - Total des dépenses du mois.
     - Le montant est affiché de manière proéminente sur l'écran d'accueil.
-- **Étiquettes :** Fonctionnalité, Sprint 1
+- **Étiquettes :** Fonctionnalité, Sprint 12
