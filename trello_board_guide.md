@@ -86,7 +86,7 @@ Voici une sélection de cartes à placer dans les listes initiales.
     - Le formulaire permet d'entrer un montant et de choisir une catégorie.
     - La date est automatiquement la date du jour.
     - L'opération est sauvegardée localement.
-- **Étiquettes :** Fonctionnalité, Sprint 1
+- **Étiquettes :** Fonctionnalité, Sprint 1 et 2
 
 #### Carte : Affichage du budget restant
 - **Description :** En tant qu'utilisateur, je veux voir clairement le montant de mon budget mensuel restant sur l'écran d'accueil.
