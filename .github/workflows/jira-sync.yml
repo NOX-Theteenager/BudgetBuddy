@@ -1,0 +1,72 @@
+name: Sync PR to Jira
+
+on:
+  pull_request:
+    types: [closed]
+
+jobs:
+  sync-to-jira:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Extract Jira Issue Key from PR Title
+        id: extract
+        run: |
+          ISSUE_KEY=$(echo "${{ github.event.pull_request.title }}" | grep -oE 'BUDG-[0-9]+' || echo "")
+          echo "issue_key=$ISSUE_KEY" >> $GITHUB_OUTPUT
+          echo "Extrait : $ISSUE_KEY"
+
+      - name: Comment on Jira Issue
+        if: steps.extract.outputs.issue_key != ''
+        env:
+          JIRA_BASE_URL: https://${{ secrets.JIRA_DOMAIN }}/rest/api/3
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          ISSUE_KEY: ${{ steps.extract.outputs.issue_key }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          curl -sS -X POST \
+            --url "$JIRA_BASE_URL/issue/$ISSUE_KEY/comment" \
+            --user "$JIRA_EMAIL:$JIRA_API_TOKEN" \
+            --header 'Content-Type: application/json' \
+            --data "{
+              \"body\": {
+                \"type\": \"doc\",
+                \"version\": 1,
+                \"content\": [{
+                  \"type\": \"paragraph\",
+                  \"content\": [{
+                    \"type\": \"text\",
+                    \"text\": \"PR mergée avec succès ! Lien : $PR_URL\"
+                  }]
+                }]
+              }
+            }"
+          echo "Commentaire ajouté sur $ISSUE_KEY !"
+
+      - name: Transition Jira Issue to Done (optionnel)
+        if: steps.extract.outputs.issue_key != ''
+        env:
+          JIRA_BASE_URL: https://${{ secrets.JIRA_DOMAIN }}/rest/api/3
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          ISSUE_KEY: ${{ steps.extract.outputs.issue_key }}
+        run: |
+          # Récupère les transitions possibles
+          TRANSITIONS=$(curl -sS -X GET \
+            --url "$JIRA_BASE_URL/issue/$ISSUE_KEY/transitions" \
+            --user "$JIRA_EMAIL:$JIRA_API_TOKEN")
+          
+          # Trouve l'ID de transition vers "Done" (adapte si ton statut est différent)
+          TRANSITION_ID=$(echo "$TRANSITIONS" | jq -r '.transitions[] | select(.name == "Done") | .id')
+          
+          if [ "$TRANSITION_ID" != "null" ]; then
+            curl -sS -X POST \
+              --url "$JIRA_BASE_URL/issue/$ISSUE_KEY/transitions" \
+              --user "$JIRA_EMAIL:$JIRA_API_TOKEN" \
+              --header 'Content-Type: application/json' \
+              --data "{\"transition\": {\"id\": \"$TRANSITION_ID\"}}"
+            echo "Issue $ISSUE_KEY passée en Done !"
+          else
+            echo "Transition 'Done' non trouvée – vérifie les statuts Jira."
+          fi
